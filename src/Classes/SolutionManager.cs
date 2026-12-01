@@ -145,6 +145,9 @@ public class SolutionManager : ISolutionManager
         string folderPath = Path.Combine(basePath, "Tests");
         string filePath = Path.Combine(folderPath, formatedDayNumber);
 
+        // Keep tests that already exist (e.g. built by the aoc-tests skill before Init).
+        if (File.Exists(filePath)) return;
+
         Directory.CreateDirectory(folderPath);
 
         string templatePath = Path.Combine(basePath, "Templates", "test-template.txt");

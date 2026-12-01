@@ -53,6 +53,9 @@ The application will automatically fetch the input for the selected day if it is
 2. **Solving Puzzles**:  
    Each day's solution can be implemented in the `Solutions` folder, under `SolutionXX.cs`. Use the fetched input file for processing.
 
+3. **Test cases from the puzzle page (Claude Code)**:
+   In Claude Code, run `/aoc-tests <day>`. It reads the day's page and writes the examples and the answers stated on the page to `Tests/test-XX.txt`. It never solves anything or touches your code. Run it again with Part 2 unlocked to add the Part 2 answers. The helper script is `.claude/skills/aoc-tests/scripts/aoc_examples.py`; fetched pages are cached in `src/ProgramUtils/aoc-pages/`.
+
 ---
 
 ## Project Structure
