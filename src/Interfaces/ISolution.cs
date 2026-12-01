@@ -2,6 +2,7 @@
 
 public interface ISolution
 {
-    string RunPartA(string inputData);
-    string RunPartB(string inputData);
+    // Return any value (int, long, string...); the runner converts it to a string.
+    object RunPartA(string inputData);
+    object RunPartB(string inputData);
 }

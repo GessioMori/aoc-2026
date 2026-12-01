@@ -1,5 +1,6 @@
 ﻿using aoc_2026.Interfaces;
 using System.Diagnostics;
+using System.Globalization;
 
 namespace aoc_2026.Classes;
 
@@ -10,8 +11,10 @@ public class ConsoleRunner : IRunner
         try
         {
             Stopwatch sw = Stopwatch.StartNew();
-            string result = part == Part.A ? solution.RunPartA(input) : solution.RunPartB(input);
+            object answer = part == Part.A ? solution.RunPartA(input) : solution.RunPartB(input);
             sw.Stop();
+
+            string result = Convert.ToString(answer, CultureInfo.InvariantCulture) ?? string.Empty;
 
             return new()
             {
