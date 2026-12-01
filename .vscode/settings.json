@@ -1,0 +1,12 @@
+{
+    // No AI assistance in this repo.
+    "chat.disableAIFeatures": true,
+    "github.copilot.enable": { "*": false },
+    "github.copilot.nextEditSuggestions.enabled": false,
+    // Inline "ghost text" is where AI completions (Copilot, IntelliCode) show up.
+    "editor.inlineSuggest.enabled": false,
+
+    // Regular IntelliSense (C# language server suggestions) stays on.
+    "editor.quickSuggestions": { "other": "on", "comments": "off", "strings": "off" },
+    "editor.suggestOnTriggerCharacters": true
+}
