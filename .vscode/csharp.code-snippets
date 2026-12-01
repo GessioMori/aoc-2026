@@ -1,0 +1,54 @@
+{
+    "File-scoped class": {
+        "scope": "csharp",
+        "prefix": "cls",
+        "description": "Namespace from folder + class named after the file",
+        "body": [
+            "namespace aoc_2026${RELATIVE_FILEPATH/(^src\\/[^\\/]*$)|(^src\\/)|(\\/[^\\/]*$)|(\\/)/${2:+.}${4:+.}/g};",
+            "",
+            "public class ${1:${TM_FILENAME_BASE}}",
+            "{",
+            "    $0",
+            "}"
+        ]
+    },
+    "File-scoped interface": {
+        "scope": "csharp",
+        "prefix": "iface",
+        "description": "Namespace from folder + interface named after the file",
+        "body": [
+            "namespace aoc_2026${RELATIVE_FILEPATH/(^src\\/[^\\/]*$)|(^src\\/)|(\\/[^\\/]*$)|(\\/)/${2:+.}${4:+.}/g};",
+            "",
+            "public interface ${1:${TM_FILENAME_BASE}}",
+            "{",
+            "    $0",
+            "}"
+        ]
+    },
+    "File-scoped record": {
+        "scope": "csharp",
+        "prefix": "rec",
+        "description": "Namespace from folder + record named after the file",
+        "body": [
+            "namespace aoc_2026${RELATIVE_FILEPATH/(^src\\/[^\\/]*$)|(^src\\/)|(\\/[^\\/]*$)|(\\/)/${2:+.}${4:+.}/g};",
+            "",
+            "public record ${1:${TM_FILENAME_BASE}}",
+            "{",
+            "    $0",
+            "}"
+        ]
+    },
+    "File-scoped enum": {
+        "scope": "csharp",
+        "prefix": "enm",
+        "description": "Namespace from folder + enum named after the file",
+        "body": [
+            "namespace aoc_2026${RELATIVE_FILEPATH/(^src\\/[^\\/]*$)|(^src\\/)|(\\/[^\\/]*$)|(\\/)/${2:+.}${4:+.}/g};",
+            "",
+            "public enum ${1:${TM_FILENAME_BASE}}",
+            "{",
+            "    $0",
+            "}"
+        ]
+    }
+}
