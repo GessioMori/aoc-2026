@@ -8,5 +8,11 @@
 
     // Regular IntelliSense (C# language server suggestions) stays on.
     "editor.quickSuggestions": { "other": "on", "comments": "off", "strings": "off" },
-    "editor.suggestOnTriggerCharacters": true
+    "editor.suggestOnTriggerCharacters": true,
+
+    // Format C# files on save with the C# extension.
+    "[csharp]": {
+        "editor.defaultFormatter": "ms-dotnettools.csharp",
+        "editor.formatOnSave": true
+    }
 }
