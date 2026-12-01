@@ -56,7 +56,7 @@ public class SolutionChecker : ISolutionChecker
         }
         catch (Exception ex)
         {
-            this.logger.Log($"Failed to write result: {ex.Message}", LogSeverity.Error);
+            this.logger.Log($"Failed to write result: {Spectre.Console.Markup.Escape(ex.Message)}", LogSeverity.Error);
         }
     }
 
@@ -103,7 +103,7 @@ public class SolutionChecker : ISolutionChecker
 
         if (string.IsNullOrEmpty(basePath))
         {
-            this.logger.Log("Tests folder not found", LogSeverity.Error);
+            this.logger.Log("Unable to find base folder", LogSeverity.Error);
             return;
         }
 
@@ -128,7 +128,7 @@ public class SolutionChecker : ISolutionChecker
             {
                 if (!string.IsNullOrWhiteSpace(line))
                 {
-                    string[] parts = line.Split('|');
+                    string[] parts = line.Split('|', 3);
                     this.results.Add(new SolutionResult()
                     {
                         DayNumber = int.Parse(parts[0]),
@@ -140,7 +140,7 @@ public class SolutionChecker : ISolutionChecker
         }
         catch (Exception ex)
         {
-            this.logger.Log($"Failed to load results: {ex.Message}", LogSeverity.Error);
+            this.logger.Log($"Failed to load results: {Spectre.Console.Markup.Escape(ex.Message)}", LogSeverity.Error);
             this.results.Clear();
         }
     }

@@ -28,7 +28,7 @@ cd aoc-2026
 
 To fetch your daily inputs, the app requires your Advent of Code session cookie.
 
-1. Create a file named `session-cookie.txt` in the directory "ProgramUtils" of the project.
+1. Create a file named `session-cookie.txt` in `src/ProgramUtils/` (the folder is gitignored).
 2. Paste your session cookie into this file. You can find your session cookie by inspecting your browser's cookies while logged into the [Advent of Code website](https://adventofcode.com).
 
 ### 3. Build and Run the App
@@ -36,9 +36,10 @@ To fetch your daily inputs, the app requires your Advent of Code session cookie.
 Use the .NET CLI to build and run the application.
 
 ```bash
-dotnet build
-dotnet run
+dotnet run --project src
 ```
+
+All files (inputs, tests, templates, cookie) are resolved relative to the `src/` project folder, so you can run it from anywhere.
 
 The application will automatically fetch the input for the selected day if it is available and save it in the appropriate folder.
 
@@ -74,6 +75,7 @@ The application will automatically fetch the input for the selected day if it is
 │       FileUtils.cs         # Utility methods for file management.
 │       LastExecutionManager.cs  # Tracks details about the last execution.
 │       SolutionManager.cs   # Handles loading and execution of solutions.
+│       SolutionChecker.cs   # Stores last results and re-checks them (Check mode).
 │       TestCase.cs          # Represents test cases for solutions.
 │       TestManager.cs       # Manages test case execution.
 │
@@ -91,6 +93,7 @@ The application will automatically fetch the input for the selected day if it is
 │
 ├───ProgramUtils             # Configuration and utility files.
 │       last-choice.txt      # Tracks the last selected solution for quick access.
+│       results.txt          # Last result per day/part, used by Check mode.
 │       session-cookie.txt   # Stores the Advent of Code session cookie securely.
 │
 ├───Solutions                # Folder for solutions to daily puzzles.

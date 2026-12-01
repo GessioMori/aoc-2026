@@ -1,4 +1,5 @@
-﻿using aoc_2026.Interfaces;
+﻿using aoc_2026.Classes;
+using aoc_2026.Interfaces;
 using System.Net;
 
 namespace aoc_2026.AocClient;
@@ -21,8 +22,11 @@ public class AocHttpClient : IAocClient, IDisposable
 
         CookieContainer cookieContainer = new();
 
-        cookieContainer.Add(new Uri(Consts.baseUri),
-            new Cookie("session", this.sessionCookie));
+        if (!string.IsNullOrEmpty(this.sessionCookie))
+        {
+            cookieContainer.Add(new Uri(Consts.baseUri),
+                new Cookie("session", this.sessionCookie));
+        }
 
         HttpClientHandler httpClientHandler = new()
         {
@@ -87,14 +91,24 @@ public class AocHttpClient : IAocClient, IDisposable
 
     private static string? GetSessionCookie()
     {
-        string filePath = Path.Combine("ProgramUtils", "session-cookie.txt");
+        string? basePath = FileUtils.FindProjectFolder();
+
+        if (string.IsNullOrEmpty(basePath))
+        {
+            return null;
+        }
+
+        string filePath = Path.Combine(basePath, "ProgramUtils", "session-cookie.txt");
 
         if (!File.Exists(filePath))
         {
             return null;
         }
 
-        return File.ReadAllText(filePath);
+        // Editors often add a trailing newline, which would break the cookie.
+        string cookie = File.ReadAllText(filePath).Trim();
+
+        return string.IsNullOrEmpty(cookie) ? null : cookie;
     }
 
     public void Dispose()

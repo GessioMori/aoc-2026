@@ -31,20 +31,10 @@ public class TestManager : ITestManager
         {
             if (line.Trim() == "================================")
             {
-                if (currentTest.TestNumber != 0)
-                {
-                    if (IsValidTestCase(currentTest))
-                    {
-                        currentTest.Input = currentTest.Input.TrimEnd();
-                        testCases.Add(currentTest);
-                    }
-                    else
-                    {
-                        this.logger.Log($"Test #{currentTest.TestNumber} is invalid.", LogSeverity.Error);
-                    }
-
-                    currentTest = new TestCase();
-                }
+                this.AddIfValid(testCases, currentTest);
+                currentTest = new TestCase();
+                currentKey = string.Empty;
+                isReadingInput = false;
                 continue;
             }
 
@@ -71,7 +61,8 @@ public class TestManager : ITestManager
                     {
                         if (!string.IsNullOrEmpty(currentTest.Input))
                         {
-                            currentTest.Input += Environment.NewLine;
+                            // AoC inputs use '\n', so tests do too.
+                            currentTest.Input += "\n";
                         }
                         currentTest.Input += line;
                     }
@@ -94,16 +85,27 @@ public class TestManager : ITestManager
             }
         }
 
-        if (currentTest.TestNumber != 0)
-        {
-            if (string.IsNullOrWhiteSpace(currentTest.Input))
-            {
-                throw new InvalidDataException($"Test #{currentTest.TestNumber} has an empty Input.");
-            }
-            testCases.Add(currentTest);
-        }
+        this.AddIfValid(testCases, currentTest);
 
         return testCases;
+    }
+
+    private void AddIfValid(List<TestCase> testCases, TestCase testCase)
+    {
+        if (testCase.TestNumber == 0)
+        {
+            return;
+        }
+
+        if (IsValidTestCase(testCase))
+        {
+            testCase.Input = testCase.Input.TrimEnd();
+            testCases.Add(testCase);
+        }
+        else
+        {
+            this.logger.Log($"Test #{testCase.TestNumber} is invalid.", LogSeverity.Error);
+        }
     }
 
     private string[] ReadTestFile(int dayNumber)
@@ -149,7 +151,8 @@ public class TestManager : ITestManager
 
         return new DirectoryInfo(Path.Combine(testsPath))
             .GetFiles("*.txt")
-            .Select(file => int.Parse(Path.GetFileNameWithoutExtension(file.Name).Replace("test-", "")))
+            .Select(file => int.TryParse(Path.GetFileNameWithoutExtension(file.Name).Replace("test-", ""), out int day) ? day : 0)
+            .Where(day => day > 0)
             .OrderByDescending(x => x)
             .ToArray();
     }

@@ -165,6 +165,7 @@ public class ConsoleController : IController
             .ToArray();
 
         Table table = new Table().Centered();
+        object tableLock = new();
         table.Border = TableBorder.Rounded;
         table.ShowRowSeparators = true;
 
@@ -196,9 +197,14 @@ public class ConsoleController : IController
                         result = this.runner.Run(solution, prevResult.DayNumber, prevResult.Part, input);
                     }
 
-                    if (result != null)
+                    lock (tableLock)
                     {
-                        if (result.ResultType == ExecutionResultType.Success)
+                        if (result == null)
+                        {
+                            table.Rows.Update(i, 2, new Markup("[red]Missing solution/input[/]"));
+                            table.Rows.Update(i, 3, new Markup("-"));
+                        }
+                        else if (result.ResultType == ExecutionResultType.Success)
                         {
                             table.Rows.Update(i, 2, prevResult.Result == result.Result ?
                                 new Markup("[green]Yes[/]") :
@@ -210,9 +216,9 @@ public class ConsoleController : IController
                             table.Rows.Update(i, 2, new Markup("[red]Error[/]"));
                             table.Rows.Update(i, 3, new Markup("-"));
                         }
-                    }
 
-                    ctx.Refresh();
+                        ctx.Refresh();
+                    }
                 });
             });
 
@@ -290,14 +296,14 @@ public class ConsoleController : IController
                 AnsiConsole.WriteLine();
 
                 this.logger.Log($"Day #{dayToRun} - Part {partToRun} successfully run!", LogSeverity.Runner);
-                this.logger.Log($"Result: {result.Result}", LogSeverity.Runner);
+                this.logger.Log($"Result: {Markup.Escape(result.Result)}", LogSeverity.Runner);
                 this.logger.Log($"Elapsed time: {result.ElapsedTimeInMs} ms", LogSeverity.Runner);
             }
             else
             {
                 AnsiConsole.WriteLine();
                 this.logger.Log($"Error runnning Day #{dayToRun} - Part {partToRun}:", LogSeverity.Error);
-                this.logger.Log(result.Result, LogSeverity.Other);
+                this.logger.Log(Markup.Escape(result.Result), LogSeverity.Other);
             }
         }
         else
@@ -314,6 +320,14 @@ public class ConsoleController : IController
     private void SelectAndRunTest()
     {
         int dayToRun = this.ChoseAvailableTestDay();
+
+        if (dayToRun == 0)
+        {
+            this.logger.Log("There isn't any day with both a solution and a test file. Press any key to continue.", LogSeverity.Error);
+            Console.ReadKey();
+            return;
+        }
+
         List<TestCase> testCases = this.testManager.Parse(dayToRun);
 
         if (testCases.Count == 0)
@@ -368,8 +382,8 @@ public class ConsoleController : IController
             if (result.ResultType == ExecutionResultType.Success)
             {
                 this.logger.Log($"Test #{testCaseToRun.TestNumber} for Day #{dayToRun} - Part {partToRun} successfully run!", LogSeverity.Runner);
-                this.logger.Log($"Result: {result.Result}", LogSeverity.Runner);
-                this.logger.Log($"Expected result: {expectedResult}", LogSeverity.Runner);
+                this.logger.Log($"Result: {Markup.Escape(result.Result)}", LogSeverity.Runner);
+                this.logger.Log($"Expected result: {Markup.Escape(expectedResult)}", LogSeverity.Runner);
                 this.logger.Log($"Elapsed time: {result.ElapsedTimeInMs} ms", LogSeverity.Runner);
 
                 if (result.Result == expectedResult)
@@ -384,7 +398,7 @@ public class ConsoleController : IController
             else
             {
                 this.logger.Log($"Error runnning Day #{dayToRun} - Part {partToRun}:", LogSeverity.Error);
-                this.logger.Log(result.Result, LogSeverity.Other);
+                this.logger.Log(Markup.Escape(result.Result), LogSeverity.Other);
             }
 
         }
@@ -429,7 +443,7 @@ public class ConsoleController : IController
                 }
                 else
                 {
-                    this.logger.Log($"Error getting puzzle input:\r\n: {input.Content}", LogSeverity.Error);
+                    this.logger.Log($"Error getting puzzle input: {Markup.Escape(input.Content.Trim())}", LogSeverity.Error);
                 }
 
                 this.logger.Log("Press any key to return to main menu", LogSeverity.Other);

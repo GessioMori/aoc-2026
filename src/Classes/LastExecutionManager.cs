@@ -32,7 +32,7 @@ public class LastExecutionManager : ILastExecutionManager
 
         if (string.IsNullOrEmpty(basePath))
         {
-            this.logger.Log("Tests folder not found", LogSeverity.Error);
+            this.logger.Log("Unable to find base folder", LogSeverity.Error);
             return;
         }
 
@@ -56,6 +56,7 @@ public class LastExecutionManager : ILastExecutionManager
         if (!this.TryParseSettings(settings))
         {
             this.lastExecutionEnabled = false;
+            return;
         }
 
         this.lastExecutionEnabled = true;
@@ -131,8 +132,8 @@ public class LastExecutionManager : ILastExecutionManager
         }
         catch (Exception ex)
         {
-            this.logger.Log($"Failed to write last choice: {ex.Message}",
-                LogSeverity.Log);
+            this.logger.Log($"Failed to write last choice: {Spectre.Console.Markup.Escape(ex.Message)}",
+                LogSeverity.Error);
             this.lastExecutionEnabled = false;
         }
     }

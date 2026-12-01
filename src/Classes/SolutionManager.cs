@@ -73,7 +73,8 @@ public class SolutionManager : ISolutionManager
 
         return new DirectoryInfo(solutionsPath)
             .GetFiles("*.cs")
-            .Select(file => int.Parse(Path.GetFileNameWithoutExtension(file.Name).Replace("Solution", "")))
+            .Select(file => int.TryParse(Path.GetFileNameWithoutExtension(file.Name).Replace("Solution", ""), out int day) ? day : 0)
+            .Where(day => day > 0)
             .OrderByDescending(x => x)
             .ToArray();
     }
@@ -126,7 +127,7 @@ public class SolutionManager : ISolutionManager
 
         Directory.CreateDirectory(folderPath);
 
-        string templatePath = Path.Combine("Templates", "solution-template.txt");
+        string templatePath = Path.Combine(basePath, "Templates", "solution-template.txt");
         string templateContent = File.ReadAllText(templatePath);
 
         string formatedTemplate = string.Format(templateContent, formatedDayNumber);
@@ -146,7 +147,7 @@ public class SolutionManager : ISolutionManager
 
         Directory.CreateDirectory(folderPath);
 
-        string templatePath = Path.Combine("Templates", "test-template.txt");
+        string templatePath = Path.Combine(basePath, "Templates", "test-template.txt");
         string templateContent = File.ReadAllText(templatePath);
 
         File.WriteAllText(filePath, templateContent);
