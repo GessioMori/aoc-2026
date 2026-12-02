@@ -3,12 +3,14 @@
 
 Commands:
   show  <day> [--refresh] [--html FILE]
-      Print the puzzle text with example blocks numbered ([[BLOCK n]]) and
-      highlighted values marked with «...». Nothing is written except the page cache.
+      Print the puzzle text with example blocks numbered ([[BLOCK n]]), inline code
+      spans numbered (⟦cN:text⟧) and highlighted values marked with «...».
+      Nothing is written except the page cache.
   build <day> --spec JSON [--force] [--html FILE] [--out FILE]
       Write the test file. JSON is a list of tests, e.g.
-      '[{"block": 0, "A": "142", "B": "281"}, {"block": 3, "B": "17"}]'
-      Inputs are copied verbatim from the page's blocks; answers are taken as given.
+      '[{"block": 0, "A": "142", "B": "281"}, {"code": 7, "A": "16"}]'
+      Each test names one input: a block ("block": n) or an inline code span ("code": n).
+      Inputs are copied verbatim from the page; answers are taken as given.
 
 Paths are resolved from the repo (src/*.csproj). The year is read from src/Consts.cs,
 the session cookie from src/ProgramUtils/session-cookie.txt, the User-Agent from
@@ -113,12 +115,19 @@ def load_page(src: Path, day: int, refresh: bool, html_file: str | None) -> str:
 
 
 class PuzzleParser(HTMLParser):
-    """Collects the day-desc articles as text, numbering <pre> blocks and marking highlighted values."""
+    """Collects the day-desc articles as text, numbering <pre> blocks and inline <code> spans
+    and marking highlighted values.
+
+    An inline <code> span (outside <pre>) is numbered only if some of its text is not
+    highlighted; a fully highlighted span (<code><em>16</em></code>) is an answer and is
+    shown as «16» as before.
+    """
 
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
         self.parts: list[str] = []
         self.blocks: list[dict] = []
+        self.codes: list[dict] = []
         self.in_article = False
         self.in_pre = False
         self.code_depth = 0
@@ -126,13 +135,21 @@ class PuzzleParser(HTMLParser):
         self.mark_open = False
         self.buf: list[str] = []
         self.block_buf: list[str] = []
+        # Inline code span being collected: its display text (with « » marks), its raw text,
+        # and whether any of it is outside <em>.
+        self.span_buf: list[str] | None = None
+        self.span_raw: list[str] = []
+        self.span_plain = False
+
+    def _out(self) -> list[str]:
+        return self.span_buf if self.span_buf is not None else self.buf
 
     def _highlighted(self) -> bool:
         return self.code_depth > 0 and self.em_depth > 0
 
     def _sync_mark(self) -> None:
         if self.mark_open and not self._highlighted():
-            self.buf.append("»")
+            self._out().append("»")
             self.mark_open = False
 
     def handle_starttag(self, tag, attrs):
@@ -147,6 +164,8 @@ class PuzzleParser(HTMLParser):
             self.block_buf = []
         elif tag == "code":
             self.code_depth += 1
+            if self.code_depth == 1 and not self.in_pre:
+                self.span_buf, self.span_raw, self.span_plain = [], [], False
         elif tag == "em":
             self.em_depth += 1
         elif tag == "li" and not self.in_pre:
@@ -168,11 +187,23 @@ class PuzzleParser(HTMLParser):
         elif tag == "code":
             self.code_depth = max(0, self.code_depth - 1)
             self._sync_mark()
+            if self.code_depth == 0 and self.span_buf is not None:
+                self._end_span()
         elif tag == "em":
             self.em_depth = max(0, self.em_depth - 1)
             self._sync_mark()
         elif tag in ("p", "h2", "ul") and not self.in_pre:
             self.buf.append("\n\n")
+
+    def _end_span(self) -> None:
+        display, raw = "".join(self.span_buf), "".join(self.span_raw)
+        self.span_buf = None
+        if self.span_plain:
+            index = len(self.codes)
+            self.codes.append({"index": index, "part": len(self.parts) + 1, "text": raw})
+            self.buf.append(f"⟦c{index}:{display}⟧")
+        else:
+            self.buf.append(display)
 
     def handle_data(self, data):
         if not self.in_article:
@@ -180,10 +211,15 @@ class PuzzleParser(HTMLParser):
         if self.in_pre:
             self.block_buf.append(data)
             return
+        out = self._out()
+        if self.span_buf is not None:
+            self.span_raw.append(data)
+            if not self._highlighted() and data.strip():
+                self.span_plain = True
         if self._highlighted() and not self.mark_open:
-            self.buf.append("«")
+            out.append("«")
             self.mark_open = True
-        self.buf.append(data)
+        out.append(data)
 
 
 def parse(html: str) -> PuzzleParser:
@@ -231,11 +267,18 @@ def cmd_build(args, src: Path) -> None:
 
     chunks = []
     for number, test in enumerate(spec, start=1):
-        if not isinstance(test, dict) or set(test) - {"block", "A", "B"}:
-            fail(f"test #{number}: only the keys block, A and B are allowed")
-        block = test.get("block")
-        if not isinstance(block, int) or not 0 <= block < len(parser.blocks):
-            fail(f"test #{number}: block must be an index from 0 to {len(parser.blocks) - 1}")
+        if not isinstance(test, dict) or set(test) - {"block", "code", "A", "B"}:
+            fail(f"test #{number}: only the keys block, code, A and B are allowed")
+        if ("block" in test) == ("code" in test):
+            fail(f"test #{number}: give exactly one input source, block or code")
+        kind = "block" if "block" in test else "code"
+        source = parser.blocks if kind == "block" else parser.codes
+        index = test[kind]
+        if not source:
+            fail(f"test #{number}: the page has no {kind}s")
+        if isinstance(index, bool) or not isinstance(index, int) or not 0 <= index < len(source):
+            fail(f"test #{number}: {kind} must be an index from 0 to {len(source) - 1}")
+        label = f"block {index}" if kind == "block" else f"code c{index}"
 
         answers = {}
         for part in ("A", "B"):
@@ -250,12 +293,12 @@ def cmd_build(args, src: Path) -> None:
         if answers["A"] == "[Empty]" and answers["B"] == "[Empty]":
             fail(f"test #{number}: needs at least one answer (A or B)")
 
-        text = parser.blocks[block]["text"]
+        text = source[index]["text"]
         if not text.strip():
-            fail(f"test #{number}: block {block} is empty")
+            fail(f"test #{number}: {label} is empty")
         for line in text.splitlines():
             if line.strip() == SEPARATOR or any(k in line for k in KEYWORDS):
-                fail(f"test #{number}: block {block} has a line the test parser would misread: {line!r}")
+                fail(f"test #{number}: {label} has a line the test parser would misread: {line!r}")
 
         chunks.append(
             f"TestNumber=\n{number}\nAnswerA=\n{answers['A']}\nAnswerB=\n{answers['B']}\n"
@@ -275,7 +318,8 @@ def cmd_build(args, src: Path) -> None:
     out.write_text("\n".join(chunks), encoding="utf-8")
     print(f"Wrote {len(chunks)} test(s) to {out}")
     for number, test in enumerate(spec, start=1):
-        print(f"  Test #{number}: block {test['block']}, A={test.get('A', '[Empty]')}, B={test.get('B', '[Empty]')}")
+        label = f"block {test['block']}" if "block" in test else f"code c{test['code']}"
+        print(f"  Test #{number}: {label}, A={test.get('A', '[Empty]')}, B={test.get('B', '[Empty]')}")
 
 
 def main() -> None:
