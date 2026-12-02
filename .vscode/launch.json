@@ -1,0 +1,16 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Debug AoC",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build",
+            "program": "${workspaceFolder}/src/bin/Debug/net10.0/aoc-2026.dll",
+            "cwd": "${workspaceFolder}/src",
+            // Interactive Spectre.Console prompts need a real terminal; the Debug Console can't take input.
+            "console": "integratedTerminal",
+            "stopAtEntry": false
+        }
+    ]
+}
