@@ -4,6 +4,8 @@ public static class Consts
 {
     public const int year = 2026;
     public const string baseUri = "https://adventofcode.com";
+    // Test number meaning "every test of the day" (real test numbers start at 1).
+    public const int allTests = 0;
 }
 
 public enum Mode

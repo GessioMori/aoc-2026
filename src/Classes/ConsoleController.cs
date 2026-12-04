@@ -101,6 +101,10 @@ public class ConsoleController : IController
         {
             this.RunDay(execution.day, execution.part);
         }
+        else if (execution.mode == Mode.Test && execution.testNumber == Consts.allTests)
+        {
+            this.RunAllTests(execution.day, execution.part, this.testManager.Parse(execution.day));
+        }
         else if (execution.mode == Mode.Test)
         {
             TestCase? testCase = this.testManager.Parse(execution.day)
@@ -225,18 +229,17 @@ public class ConsoleController : IController
         Console.ReadKey();
     }
 
-    private static Part SelectAvailableTestPart(TestCase testCase)
+    private static string? GetExpectedAnswer(TestCase testCase, Part part)
     {
-        List<Part> parts = [];
+        return part == Part.A ? testCase.AnswerA : testCase.AnswerB;
+    }
 
-        if (!string.IsNullOrEmpty(testCase.AnswerA))
-        {
-            parts.Add(Part.A);
-        }
-        if (!string.IsNullOrEmpty(testCase.AnswerB))
-        {
-            parts.Add(Part.B);
-        }
+    // Offers the parts for which at least one of the given tests has an answer.
+    private static Part SelectAvailableTestPart(IEnumerable<TestCase> testCases)
+    {
+        List<Part> parts = Enum.GetValues<Part>()
+            .Where(p => testCases.Any(t => !string.IsNullOrEmpty(GetExpectedAnswer(t, p))))
+            .ToList();
 
         return AnsiConsole.Prompt(
             new SelectionPrompt<Part>()
@@ -341,9 +344,11 @@ public class ConsoleController : IController
 
         int testCaseToRun = ChoseAvailableTestCase(availableTestCases);
 
-        TestCase testCase = testCases.First(t => t.TestNumber == testCaseToRun);
+        List<TestCase> selectedTests = testCaseToRun == Consts.allTests ?
+            testCases :
+            [testCases.First(t => t.TestNumber == testCaseToRun)];
 
-        Part partToRun = SelectAvailableTestPart(testCase);
+        Part partToRun = SelectAvailableTestPart(selectedTests);
 
         Console.Clear();
 
@@ -351,7 +356,110 @@ public class ConsoleController : IController
 
         this.lastExecutionManager.WriteLastChoice(dayToRun, Mode.Test, partToRun, testCaseToRun);
 
-        this.RunTest(dayToRun, partToRun, testCase);
+        if (testCaseToRun == Consts.allTests)
+        {
+            this.RunAllTests(dayToRun, partToRun, testCases);
+        }
+        else
+        {
+            this.RunTest(dayToRun, partToRun, selectedTests[0]);
+        }
+    }
+
+    private void RunAllTests(int dayToRun, Part partToRun, List<TestCase> testCases)
+    {
+        List<TestCase> testsToRun = testCases
+            .Where(t => !string.IsNullOrEmpty(GetExpectedAnswer(t, partToRun)))
+            .OrderBy(t => t.TestNumber)
+            .ToList();
+
+        AnsiConsole.WriteLine();
+
+        if (testsToRun.Count == 0)
+        {
+            this.logger.Log($"Day #{dayToRun} has no tests with an answer for Part {partToRun}.", LogSeverity.Error);
+            AnsiConsole.WriteLine();
+            this.logger.Log("Press any key to continue", LogSeverity.Other);
+            Console.ReadKey();
+            return;
+        }
+
+        TableColumn[] columns = new List<string> { "Test", "Expected", "Result", "Status", "Time (ms)" }
+            .Select(s => new TableColumn(s))
+            .ToArray();
+
+        Table table = new Table().Centered();
+        table.Border = TableBorder.Rounded;
+        table.ShowRowSeparators = true;
+        table.Title = new TableTitle($"Day #{dayToRun} - Part {partToRun} - All tests");
+        table.AddColumns(columns);
+
+        int passed = 0;
+
+        AnsiConsole.Live(table)
+            .Start(ctx =>
+            {
+                foreach (TestCase testCase in testsToRun)
+                {
+                    table.AddRow(new Markup(testCase.TestNumber.ToString()),
+                                 new Markup(Markup.Escape(GetExpectedAnswer(testCase, partToRun)!)),
+                                 new Markup("-"),
+                                 new Markup("[dodgerblue3]Waiting[/]"),
+                                 new Markup("-"));
+                }
+
+                ctx.Refresh();
+
+                for (int i = 0; i < testsToRun.Count; i++)
+                {
+                    TestCase testCase = testsToRun[i];
+                    string expectedResult = GetExpectedAnswer(testCase, partToRun)!;
+
+                    table.Rows.Update(i, 3, new Markup("[dodgerblue3]Running[/]"));
+                    ctx.Refresh();
+
+                    // Fresh instance per test, so state kept in fields can't leak between tests.
+                    ISolution? solution = this.solutionManager.CreateSolutionInstance(dayToRun);
+
+                    if (solution == null)
+                    {
+                        table.Rows.Update(i, 3, new Markup("[red]Missing solution[/]"));
+                        ctx.Refresh();
+                        continue;
+                    }
+
+                    ExecutionResult result = this.runner.Run(solution, dayToRun, partToRun, testCase.Input);
+
+                    if (result.ResultType == ExecutionResultType.Success)
+                    {
+                        bool isPassed = result.Result == expectedResult;
+                        passed += isPassed ? 1 : 0;
+
+                        table.Rows.Update(i, 2, new Markup(Markup.Escape(result.Result)));
+                        table.Rows.Update(i, 3, isPassed ?
+                            new Markup("[green]Passed[/]") :
+                            new Markup("[red]Failed[/]"));
+                        table.Rows.Update(i, 4, new Markup(result.ElapsedTimeInMs.ToString()));
+                    }
+                    else
+                    {
+                        table.Rows.Update(i, 2, new Markup($"[red]{Markup.Escape(result.Result)}[/]"));
+                        table.Rows.Update(i, 3, new Markup("[red]Error[/]"));
+                    }
+
+                    ctx.Refresh();
+                }
+            });
+
+        AnsiConsole.WriteLine();
+
+        string color = passed == testsToRun.Count ? "green" : "red";
+        this.logger.Log($"[{color}]{passed}/{testsToRun.Count}[/] tests passed for Day #{dayToRun} - Part {partToRun}",
+            LogSeverity.Runner);
+
+        AnsiConsole.WriteLine();
+        this.logger.Log("Press any key to continue", LogSeverity.Other);
+        Console.ReadKey();
     }
 
     private void RunTest(int dayToRun, Part partToRun, TestCase testCaseToRun)
@@ -359,7 +467,7 @@ public class ConsoleController : IController
         AnsiConsole.WriteLine();
 
         ExecutionResult? result = null;
-        string? expectedResult = partToRun == Part.A ? testCaseToRun.AnswerA : testCaseToRun.AnswerB;
+        string? expectedResult = GetExpectedAnswer(testCaseToRun, partToRun);
 
         AnsiConsole.Status()
             .Start($"Running Test #{testCaseToRun.TestNumber} for Day #{dayToRun} - Part {partToRun}...",
@@ -473,11 +581,16 @@ public class ConsoleController : IController
 
     private static int ChoseAvailableTestCase(int[] availableTestCases)
     {
+        int[] choices = availableTestCases.Length > 1 ?
+            [Consts.allTests, .. availableTestCases] :
+            availableTestCases;
+
         int choice = AnsiConsole.Prompt(
             new SelectionPrompt<int>()
             .Title("[bold]Select test case[/]")
             .PageSize(5)
-            .AddChoices(availableTestCases)
+            .UseConverter(t => t == Consts.allTests ? "All" : t.ToString())
+            .AddChoices(choices)
             );
 
         return choice;
@@ -513,6 +626,11 @@ public class ConsoleController : IController
         }
 
         ExecutionSettings execution = this.lastExecutionManager.GetLastExecution();
+
+        if (execution.mode == Mode.Test && execution.testNumber == Consts.allTests)
+        {
+            return $"Run All Tests for Day #{execution.day} - Part {execution.part}";
+        }
 
         if (execution.mode == Mode.Test)
         {

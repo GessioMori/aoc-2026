@@ -125,7 +125,8 @@ public class LastExecutionManager : ILastExecutionManager
         {
             File.WriteAllText(filePath, content.ToString());
             this.logger.Log($"Last choice saved: Day {dayNumber}, Mode {mode}, Part {part}" +
-                (testNumber.HasValue ? $", Test {testNumber.Value}" : ""),
+                (testNumber == Consts.allTests ? ", All tests" :
+                 testNumber.HasValue ? $", Test {testNumber.Value}" : ""),
                 LogSeverity.Log);
             this.LoadLastExecution();
             this.lastExecutionEnabled = true;
